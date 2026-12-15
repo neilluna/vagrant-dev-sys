@@ -1,8 +1,8 @@
 # vagrant-dev-sys
 
-Version 0.2.0
+Version 1.0.0
 
-Create and provision one or more virtual machines. These VMs will not be production quality. They are intended to be development environments. VMs are provisioned with [ansible-dev-sys](https://github.com/neilluna/ansible-dev-sys).
+Create and provision one or more development system virtual machines using Vagrant and ansible-dev-sys.
 
 ## Prerequisites
 
