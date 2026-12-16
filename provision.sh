@@ -317,8 +317,11 @@ if [ ${?} -ne 0 ]; then
 	echo_info "Installing git ..."
 	retry_if_fail sudo ${DEBIAN_FRONTEND_VAR} apt-get install git ${APT_GET_OPTIONS}
 
-	echo_info "Adding git to ${INSTALLATION_MANIFEST_FILE} ..."
-	echo git >> ${INSTALLATION_MANIFEST_FILE}
+	grep -xq git ${INSTALLATION_MANIFEST_FILE} >/dev/null 2>&1
+	if [ ${?} -ne 0 ]; then
+		echo_info "Adding git to ${INSTALLATION_MANIFEST_FILE} ..."
+		echo git >> ${INSTALLATION_MANIFEST_FILE}
+	fi
 fi
 
 # If ANSIBLE_DEV_SYS_DIR is set, then assume that ansible-dev-sys is being managed by the host.
