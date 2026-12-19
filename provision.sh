@@ -115,6 +115,23 @@ function set_mode_user_group()
 }
 
 # Create a directory, if it does not exist.
+# Specify whether to use sudo when setting the mode.
+# Valid values for use_sudo are "use_sudo", or any other value to indicate no sudo.
+# Usage: create_dir use_sudo dir
+function create_dir()
+{
+	local use_sudo=${1}
+	local dir=${2}
+	[ -d ${dir} ] && return
+	echo_info "Creating ${dir} ..."
+	if [ "${use_sudo}" = "use_sudo" ]; then
+		sudo mkdir -p ${dir}
+	else
+		mkdir -p ${dir}
+	fi
+}
+
+# Create a directory, if it does not exist.
 # If created, then set the mode, user, and group of the new directory.
 # Usage: create_dir_with_mode_user_group mode user group dir
 function create_dir_with_mode_user_group()
@@ -124,8 +141,7 @@ function create_dir_with_mode_user_group()
 	local group=${3}
 	local dir=${4}
 	[ -d ${dir} ] && return
-	echo_info "Creating ${dir} ..."
-	sudo mkdir -p ${dir}
+	create_dir use_sudo ${dir}
 	set_mode_user_group ${mode} ${user} ${group} ${dir}
 }
 
@@ -176,9 +192,10 @@ function retry_if_fail()
 # Modes for provisioned directory and file assets.
 # This will keep things private.
 # Along with other things, these modes are also used for private keys and credentials.
-readonly ASSET_DIR_MODE=u+rwx,go-rwx
-readonly ASSET_FILE_MODE=u+rw-x,go-rwx
-readonly ASSET_SCRIPT_MODE=u+rwx,go-rwx
+readonly ASSET_NO_GROUP_OTHER_MODE=go-rwx
+readonly ASSET_DIR_MODE=u+rwx,${ASSET_NO_GROUP_OTHER_MODE}
+readonly ASSET_FILE_MODE=u+rw-x,${ASSET_NO_GROUP_OTHER_MODE}
+readonly ASSET_SCRIPT_MODE=u+rwx,${ASSET_NO_GROUP_OTHER_MODE}
 
 # Parse the options using GNU getopt.
 # On Mac OS X and FreeBSD, you have to install GNU getopt separately.
@@ -242,6 +259,10 @@ export PYTHONUNBUFFERED=TRUE
 readonly ASSETS_DIR=${DEV_SYS_HOME_DIR}/.dev-sys
 create_dir_with_mode_user_group ${ASSET_DIR_MODE} ${DEV_SYS_USER} ${DEV_SYS_GROUP} ${ASSETS_DIR}
 
+# Create the script assets directory.
+readonly SCRIPT_ASSETS_DIR=${ASSETS_DIR}/scripts
+create_dir_with_mode_user_group ${ASSET_DIR_MODE} ${DEV_SYS_USER} ${DEV_SYS_GROUP} ${SCRIPT_ASSETS_DIR}
+
 echo_info "Checking dependencies ..."
 check_program ssh
 check_program ssh-keygen
@@ -251,10 +272,14 @@ check_program ssh-keyscan
 readonly SSH_DIR=${DEV_SYS_HOME_DIR}/.ssh
 create_dir_with_mode_user_group u+rwx,go-rwx ${DEV_SYS_USER} ${DEV_SYS_GROUP} ${SSH_DIR}
 
+# Create the SSH assets directory.
+readonly SSH_ASSETS_DIR=${ASSETS_DIR}/ssh
+create_dir_with_mode_user_group ${ASSET_DIR_MODE} ${DEV_SYS_USER} ${DEV_SYS_GROUP} ${SSH_ASSETS_DIR}
+
 # Create the SSH keys used to run commands as the dev-sys user.
 readonly SSH_KEY_BASENAME=id_dev-sys
-readonly SSH_PRIVATE_KEY_FILE=${ASSETS_DIR}/${SSH_KEY_BASENAME}
-readonly SSH_PUBLIC_KEY_FILE=${ASSETS_DIR}/${SSH_KEY_BASENAME}.pub
+readonly SSH_PRIVATE_KEY_FILE=${SSH_ASSETS_DIR}/${SSH_KEY_BASENAME}
+readonly SSH_PUBLIC_KEY_FILE=${SSH_ASSETS_DIR}/${SSH_KEY_BASENAME}.pub
 if [ ! -f ${SSH_PRIVATE_KEY_FILE} ]; then
 	echo_info "Creating new SSH keys for use by dev-sys ..."
 	ssh-keygen -C ${SSH_KEY_BASENAME} -f ${SSH_PRIVATE_KEY_FILE} -N ""
@@ -333,7 +358,7 @@ else
 fi
 
 # Save the ansible-dev-sys variables into a script for later use.
-readonly ANSIBLE_DEV_SYS_VARS_SCRIPT=${ASSETS_DIR}/ansible-dev-sys-vars.sh
+readonly ANSIBLE_DEV_SYS_VARS_SCRIPT=${SCRIPT_ASSETS_DIR}/ansible-dev-sys-vars.sh
 echo_info "Creating ${ANSIBLE_DEV_SYS_VARS_SCRIPT} ..."
 cat << EOF >| ${ANSIBLE_DEV_SYS_VARS_SCRIPT}
 #!/usr/bin/env bash
@@ -354,7 +379,7 @@ else
 fi
 
 # Save the bash-environment variables into a script for later use.
-readonly BASH_ENVIRONMENT_VARS_SCRIPT=${ASSETS_DIR}/bash-environment-vars.sh
+readonly BASH_ENVIRONMENT_VARS_SCRIPT=${SCRIPT_ASSETS_DIR}/bash-environment-vars.sh
 echo_info "Creating ${BASH_ENVIRONMENT_VARS_SCRIPT} ..."
 cat << EOF >| ${BASH_ENVIRONMENT_VARS_SCRIPT}
 #!/usr/bin/env bash
@@ -382,9 +407,10 @@ if [ ! -d ${ANSIBLE_DEV_SYS_DIR} ]; then
 
 	# Copy dev-sys.sh from the temporary ansible-dev-sys clone to the assets directory.
 	readonly TMP_ANSIBLE_DEV_SYS_SCRIPT=${TMP_ANSIBLE_DEV_SYS_DIR}/dev-sys.sh
-	readonly TMP_ASSETS_DEV_SYS_SCRIPT=${ASSETS_DIR}/dev-sys.sh
+	readonly TMP_ASSETS_DEV_SYS_SCRIPT=${SCRIPT_ASSETS_DIR}/dev-sys.sh
 	echo_info "Copying ${TMP_ANSIBLE_DEV_SYS_SCRIPT} to ${TMP_ASSETS_DEV_SYS_SCRIPT} ..."
 	cp -f ${TMP_ANSIBLE_DEV_SYS_SCRIPT} ${TMP_ASSETS_DEV_SYS_SCRIPT}
+	set_mode_user_group ${ASSET_SCRIPT_MODE} ${DEV_SYS_USER} ${DEV_SYS_GROUP} ${TMP_ASSETS_DEV_SYS_SCRIPT}
 	readonly DEV_SYS_SCRIPT=${TMP_ASSETS_DEV_SYS_SCRIPT}
 
 	# Remove the temporarily ansible-dev-sys clone.
@@ -392,8 +418,8 @@ if [ ! -d ${ANSIBLE_DEV_SYS_DIR} ]; then
 	rm -rf ${TMP_ANSIBLE_DEV_SYS_DIR}
 else
 	readonly DEV_SYS_SCRIPT=${ANSIBLE_DEV_SYS_DIR}/dev-sys.sh
+	set_mode_user_group u+x ${DEV_SYS_USER} ${DEV_SYS_GROUP} ${DEV_SYS_SCRIPT}
 fi
-set_mode_user_group u+x ${DEV_SYS_USER} ${DEV_SYS_GROUP} ${DEV_SYS_SCRIPT}
 
 # Run dev-sys.sh.
 readonly SSH_CMD="ssh ${DEV_SYS_USER}@127.0.0.1 -i ${SSH_PRIVATE_KEY_FILE} ${DEV_SYS_SCRIPT} ${ANSIBLE_DEV_SYS_TAGS}"
