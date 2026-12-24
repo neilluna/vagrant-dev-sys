@@ -14,6 +14,21 @@
 					"label": ""
 				}
 			]
+		},
+		{
+			"path": "CLAUDE.md",
+			"bookmarks": [
+				{
+					"line": 14,
+					"column": 0,
+					"label": ""
+				},
+				{
+					"line": 25,
+					"column": 0,
+					"label": ""
+				}
+			]
 		}
 	]
 }

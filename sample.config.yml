@@ -182,7 +182,7 @@
 # - auto_correct: false  # Default: false
 #   host: 8000
 #   remote: 80
-#   protocol: "tcp"  #Default: "tcp"
+#   protocol: "tcp"  # Default: "tcp"
 
 # Optional. Mapping.
 # Specifies that the VM is on a private network with the host, and cannot be accessed by the host's WAN.
@@ -204,7 +204,7 @@
 # Required. String.
 # Specifies the IP address of the VM on the private network.
 # "ip" can either be "dhcp", or a static IPv4 or IPv6 address.
-# ip: "dhcp"  # Default: "dhcp"
+# ip: "dhcp"
 
 # ==========
 # Settings in the "public_network" mapping in "network".
@@ -212,7 +212,7 @@
 # Required. String.
 # Specifies the IP address of the VM on the public network.
 # "ip" can either be "dhcp", or a static IPv4 or IPv6 address.
-# ip: "dhcp"  # Default: "dhcp"
+# ip: "dhcp"
 
 # Optional. Sequence of strings.
 # A sequence of possible host interfaces to use as the bridge.
