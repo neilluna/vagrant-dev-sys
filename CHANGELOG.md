@@ -1,4 +1,4 @@
-# Change log for vagrant-dev-sys
+# Changelog
 
 All notable changes to this project will be documented in this file.
 

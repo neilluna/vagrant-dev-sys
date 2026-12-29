@@ -328,15 +328,6 @@ if [ ! -f ${INSTALLATION_MANIFEST_FILE} ]; then
 	set_mode_user_group ${ASSET_FILE_MODE} ${DEV_SYS_USER} ${DEV_SYS_GROUP} ${INSTALLATION_MANIFEST_FILE}
 fi
 
-echo_info "Running apt-get update ..."
-retry_if_fail sudo ${DEBIAN_FRONTEND_VAR} apt-get update ${APT_GET_OPTIONS}
-
-echo_info "Running apt-get upgrade ..."
-retry_if_fail sudo ${DEBIAN_FRONTEND_VAR} apt-get upgrade ${APT_GET_OPTIONS}
-
-echo_info "Installing or updating software-properties-common ..."
-retry_if_fail sudo ${DEBIAN_FRONTEND_VAR} apt-get install software-properties-common ${APT_GET_OPTIONS}
-
 which git >/dev/null 2>&1
 if [ ${?} -ne 0 ]; then
 	echo_info "Installing git ..."
@@ -352,9 +343,10 @@ fi
 # If ANSIBLE_DEV_SYS_DIR is set, then assume that ansible-dev-sys is being managed by the host.
 if [ ! -z "${ANSIBLE_DEV_SYS_DIR}" ]; then
 	readonly ANSIBLE_DEV_SYS_MANAGED_EXTERNALLY=true
+	readonly ANSIBLE_DEV_SYS_DIR
 else
-	readonly ANSIBLE_DEV_SYS_DIR=${ASSETS_DIR}/ansible-dev-sys
 	readonly ANSIBLE_DEV_SYS_MANAGED_EXTERNALLY=false
+	readonly ANSIBLE_DEV_SYS_DIR=${ASSETS_DIR}/ansible-dev-sys
 fi
 
 # Save the ansible-dev-sys variables into a script for later use.
@@ -362,20 +354,21 @@ readonly ANSIBLE_DEV_SYS_VARS_SCRIPT=${SCRIPT_ASSETS_DIR}/ansible-dev-sys-vars.s
 echo_info "Creating ${ANSIBLE_DEV_SYS_VARS_SCRIPT} ..."
 cat << EOF >| ${ANSIBLE_DEV_SYS_VARS_SCRIPT}
 #!/usr/bin/env bash
-readonly ANSIBLE_DEV_SYS_DIR=${ANSIBLE_DEV_SYS_DIR}
-readonly ANSIBLE_DEV_SYS_MANAGED_EXTERNALLY=${ANSIBLE_DEV_SYS_MANAGED_EXTERNALLY}
+ansible_dev_sys_managed_externally=${ANSIBLE_DEV_SYS_MANAGED_EXTERNALLY}
+ansible_dev_sys_dir=${ANSIBLE_DEV_SYS_DIR}
 EOF
 if [ ! -z "${ANSIBLE_DEV_SYS_VERSION}" ]; then
-	echo "readonly ANSIBLE_DEV_SYS_VERSION=${ANSIBLE_DEV_SYS_VERSION}" >> ${ANSIBLE_DEV_SYS_VARS_SCRIPT}
+	echo "ansible_dev_sys_version=${ANSIBLE_DEV_SYS_VERSION}" >> ${ANSIBLE_DEV_SYS_VARS_SCRIPT}
 fi
 set_mode_user_group ${ASSET_SCRIPT_MODE} ${DEV_SYS_USER} ${DEV_SYS_GROUP} ${ANSIBLE_DEV_SYS_VARS_SCRIPT}
 
 # If BASH_ENVIRONMENT_DIR is set, then assume that bash-environment is being managed by the host.
 if [ ! -z "${BASH_ENVIRONMENT_DIR}" ]; then
 	readonly BASH_ENVIRONMENT_MANAGED_EXTERNALLY=true
+	readonly BASH_ENVIRONMENT_DIR
 else
-	readonly BASH_ENVIRONMENT_DIR=${ASSETS_DIR}/bash-environment
 	readonly BASH_ENVIRONMENT_MANAGED_EXTERNALLY=false
+	readonly BASH_ENVIRONMENT_DIR=${ASSETS_DIR}/bash-environment
 fi
 
 # Save the bash-environment variables into a script for later use.
@@ -383,11 +376,11 @@ readonly BASH_ENVIRONMENT_VARS_SCRIPT=${SCRIPT_ASSETS_DIR}/bash-environment-vars
 echo_info "Creating ${BASH_ENVIRONMENT_VARS_SCRIPT} ..."
 cat << EOF >| ${BASH_ENVIRONMENT_VARS_SCRIPT}
 #!/usr/bin/env bash
-readonly BASH_ENVIRONMENT_DIR=${BASH_ENVIRONMENT_DIR}
-readonly BASH_ENVIRONMENT_MANAGED_EXTERNALLY=${BASH_ENVIRONMENT_MANAGED_EXTERNALLY}
+bash_environment_managed_externally=${BASH_ENVIRONMENT_MANAGED_EXTERNALLY}
+bash_environment_dir=${BASH_ENVIRONMENT_DIR}
 EOF
 if [ ! -z "${BASH_ENVIRONMENT_VERSION}" ]; then
-	echo "readonly BASH_ENVIRONMENT_VERSION=${BASH_ENVIRONMENT_VERSION}" >> ${BASH_ENVIRONMENT_VARS_SCRIPT}
+	echo "bash_environment_version=${BASH_ENVIRONMENT_VERSION}" >> ${BASH_ENVIRONMENT_VARS_SCRIPT}
 fi
 set_mode_user_group ${ASSET_SCRIPT_MODE} ${DEV_SYS_USER} ${DEV_SYS_GROUP} ${BASH_ENVIRONMENT_VARS_SCRIPT}
 
