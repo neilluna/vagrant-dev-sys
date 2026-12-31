@@ -152,7 +152,7 @@ function check_program()
 {
 	local program=${1}
 	echo_info "Checking for program '${program}' ..."
-	local full_path=$(which ${program})
+	local full_path=$(type -P ${program})
 	if [ -z "${full_path}" ]; then
 		echo_error_and_exit "Cannot find '${program}'."
 	fi
@@ -352,8 +352,21 @@ retry_if_fail sudo ${DEBIAN_FRONTEND_VAR} apt-get update ${APT_GET_OPTIONS}
 echo_info "Running apt-get upgrade ..."
 retry_if_fail sudo ${DEBIAN_FRONTEND_VAR} apt-get upgrade ${APT_GET_OPTIONS}
 
-echo_info "Installing or updating software-properties-common ..."
-retry_if_fail sudo ${DEBIAN_FRONTEND_VAR} apt-get install software-properties-common ${APT_GET_OPTIONS}
+dpkg-query -W -f='${Status}' software-properties-common 2>/dev/null | grep -qFx "install ok installed"
+if [ ${?} -ne 0 ]; then
+	echo_info "Installing software-properties-common ..."
+	retry_if_fail sudo ${DEBIAN_FRONTEND_VAR} apt-get install software-properties-common ${APT_GET_OPTIONS}
+
+	add_to_manifest software-properties-common
+fi
+
+type -P curl >/dev/null
+if [ ${?} -ne 0 ]; then
+	echo_info "Installing curl ..."
+	retry_if_fail sudo ${DEBIAN_FRONTEND_VAR} apt-get install curl ${APT_GET_OPTIONS}
+
+	add_to_manifest curl
+fi
 
 # If ANSIBLE_DEV_SYS_DIR is set, then assume that ansible-dev-sys is being managed by the host.
 if [ ! -z "${ANSIBLE_DEV_SYS_DIR}" ]; then
@@ -401,14 +414,6 @@ set_mode_user_group ${ASSET_SCRIPT_MODE} ${DEV_SYS_USER} ${DEV_SYS_GROUP} ${BASH
 
 # If ansible-dev-sys does not exist, then download a temporary copy of its dev-sys.sh.
 if [ ! -d ${ANSIBLE_DEV_SYS_DIR} ]; then
-	which curl >/dev/null 2>&1
-	if [ ${?} -ne 0 ]; then
-		echo_info "Installing curl ..."
-		retry_if_fail sudo ${DEBIAN_FRONTEND_VAR} apt-get install curl ${APT_GET_OPTIONS}
-
-		add_to_manifest curl
-	fi
-
 	# Download dev-sys.sh to the assets directory.
 	# If ANSIBLE_DEV_SYS_VERSION is not set, then use HEAD, which is the latest commit on the default branch.
 	readonly DEV_SYS_CURL_OPTIONS="--location --silent --show-error --fail"
