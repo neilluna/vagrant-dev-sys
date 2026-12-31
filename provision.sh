@@ -189,6 +189,16 @@ function retry_if_fail()
 	fi
 }
 
+# Add an entry to the installation manifest, if it is not already there.
+# Usage: add_to_manifest entry
+function add_to_manifest()
+{
+	local entry=${1}
+	grep -Fxq "${entry}" ${INSTALLATION_MANIFEST_FILE} && return
+	echo_info "Adding ${entry} to ${INSTALLATION_MANIFEST_FILE} ..."
+	echo "${entry}" >> ${INSTALLATION_MANIFEST_FILE}
+}
+
 # Modes for provisioned directory and file assets.
 # This will keep things private.
 # Along with other things, these modes are also used for private keys and credentials.
@@ -337,18 +347,6 @@ retry_if_fail sudo ${DEBIAN_FRONTEND_VAR} apt-get upgrade ${APT_GET_OPTIONS}
 echo_info "Installing or updating software-properties-common ..."
 retry_if_fail sudo ${DEBIAN_FRONTEND_VAR} apt-get install software-properties-common ${APT_GET_OPTIONS}
 
-which git >/dev/null 2>&1
-if [ ${?} -ne 0 ]; then
-	echo_info "Installing git ..."
-	retry_if_fail sudo ${DEBIAN_FRONTEND_VAR} apt-get install git ${APT_GET_OPTIONS}
-
-	grep -xq git ${INSTALLATION_MANIFEST_FILE} >/dev/null 2>&1
-	if [ ${?} -ne 0 ]; then
-		echo_info "Adding git to ${INSTALLATION_MANIFEST_FILE} ..."
-		echo git >> ${INSTALLATION_MANIFEST_FILE}
-	fi
-fi
-
 # If ANSIBLE_DEV_SYS_DIR is set, then assume that ansible-dev-sys is being managed by the host.
 if [ ! -z "${ANSIBLE_DEV_SYS_DIR}" ]; then
 	readonly ANSIBLE_DEV_SYS_MANAGED_EXTERNALLY=true
@@ -393,31 +391,26 @@ if [ ! -z "${BASH_ENVIRONMENT_VERSION}" ]; then
 fi
 set_mode_user_group ${ASSET_SCRIPT_MODE} ${DEV_SYS_USER} ${DEV_SYS_GROUP} ${BASH_ENVIRONMENT_VARS_SCRIPT}
 
-# If ansible-dev-sys does not exist, then temporarily clone it and get a copy of its dev-sys.sh.
+# If ansible-dev-sys does not exist, then download a temporary copy of its dev-sys.sh.
 if [ ! -d ${ANSIBLE_DEV_SYS_DIR} ]; then
-	# Temporarily clone ansible-dev-sys.
-	readonly TMP_ANSIBLE_DEV_SYS_DIR=${ASSETS_DIR}/tmp-ansible-dev-sys
-	readonly ANSIBLE_DEV_SYS_URL=https://github.com/neilluna/ansible-dev-sys.git
-	echo_info "Cloning ${ANSIBLE_DEV_SYS_URL} to ${TMP_ANSIBLE_DEV_SYS_DIR} ..."
-	retry_if_fail git clone ${ANSIBLE_DEV_SYS_URL} ${TMP_ANSIBLE_DEV_SYS_DIR}
-	if [ ! -z "${ANSIBLE_DEV_SYS_VERSION}" ]; then
-		pushd ${TMP_ANSIBLE_DEV_SYS_DIR} >/dev/null
-		echo_info "Switching to branch ${ANSIBLE_DEV_SYS_VERSION} ..."
-		git checkout ${ANSIBLE_DEV_SYS_VERSION} || exit 1
-		popd >/dev/null
+	which curl >/dev/null 2>&1
+	if [ ${?} -ne 0 ]; then
+		echo_info "Installing curl ..."
+		retry_if_fail sudo ${DEBIAN_FRONTEND_VAR} apt-get install curl ${APT_GET_OPTIONS}
+
+		add_to_manifest curl
 	fi
 
-	# Copy dev-sys.sh from the temporary ansible-dev-sys clone to the assets directory.
-	readonly TMP_ANSIBLE_DEV_SYS_SCRIPT=${TMP_ANSIBLE_DEV_SYS_DIR}/dev-sys.sh
+	# Download dev-sys.sh to the assets directory.
+	# If ANSIBLE_DEV_SYS_VERSION is not set, then use HEAD, which is the latest commit on the default branch.
+	readonly DEV_SYS_CURL_OPTIONS="--location --silent --show-error --fail"
+	readonly DEV_SYS_BASE_URL=https://raw.githubusercontent.com/neilluna/ansible-dev-sys
+	readonly DEV_SYS_URL=${DEV_SYS_BASE_URL}/${ANSIBLE_DEV_SYS_VERSION:-HEAD}/dev-sys.sh
 	readonly TMP_ASSETS_DEV_SYS_SCRIPT=${SCRIPT_ASSETS_DIR}/dev-sys.sh
-	echo_info "Copying ${TMP_ANSIBLE_DEV_SYS_SCRIPT} to ${TMP_ASSETS_DEV_SYS_SCRIPT} ..."
-	cp -f ${TMP_ANSIBLE_DEV_SYS_SCRIPT} ${TMP_ASSETS_DEV_SYS_SCRIPT}
+	echo_info "Downloading ${DEV_SYS_URL} to ${TMP_ASSETS_DEV_SYS_SCRIPT} ..."
+	retry_if_fail curl ${DEV_SYS_CURL_OPTIONS} ${DEV_SYS_URL} --output ${TMP_ASSETS_DEV_SYS_SCRIPT}
 	set_mode_user_group ${ASSET_SCRIPT_MODE} ${DEV_SYS_USER} ${DEV_SYS_GROUP} ${TMP_ASSETS_DEV_SYS_SCRIPT}
 	readonly DEV_SYS_SCRIPT=${TMP_ASSETS_DEV_SYS_SCRIPT}
-
-	# Remove the temporarily ansible-dev-sys clone.
-	echo_info "Removing ${TMP_ANSIBLE_DEV_SYS_DIR} ..."
-	rm -rf ${TMP_ANSIBLE_DEV_SYS_DIR}
 else
 	readonly DEV_SYS_SCRIPT=${ANSIBLE_DEV_SYS_DIR}/dev-sys.sh
 	set_mode_user_group u+x ${DEV_SYS_USER} ${DEV_SYS_GROUP} ${DEV_SYS_SCRIPT}
