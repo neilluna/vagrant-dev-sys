@@ -437,8 +437,9 @@ echo_info "Running ${DEV_SYS_SCRIPT} as ${DEV_SYS_USER} ..."
 ${SSH_CMD} || exit 1
 
 if [ ! -z "${TMP_ASSETS_DEV_SYS_SCRIPT}" ]; then
-	# Echo a leading newline to separate this echo from the output of dev-sys.sh.
-	echo_info "\nRemoving ${TMP_ASSETS_DEV_SYS_SCRIPT} ..."
+	# Echo a color reset and a newline to cleanly terminate the output of dev-sys.sh.
+	echo -e "${RESET}"
+	echo_info "Removing ${TMP_ASSETS_DEV_SYS_SCRIPT} ..."
 	rm -f ${TMP_ASSETS_DEV_SYS_SCRIPT}
 fi
 
